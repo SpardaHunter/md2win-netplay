@@ -304,7 +304,7 @@ header>* ,#libBar>*,#lib>*{min-width:0}
 <small>Para importar un estado, selecciónalo solo o junto a su juego con 📂 Abrir ROM: va al slot actual. La backup .brm junto a su disco también se importa.</small>
 </div>
 </details>
-<span>md2win Netplay 0.2 (sobre 3.33)</span>
+<span>md2win Netplay 0.3 (sobre 3.33)</span>
 </header>
 <main id="stage"><div id="rot">
 <div id="wrap"><canvas id="screen" width="320" height="224" role="img" aria-label="Pantalla del juego"></canvas><canvas id="gl" width="960" height="672" role="img" aria-label="Pantalla del juego con shader"></canvas><div id="status" role="status" aria-live="polite">Elige una ROM de tu dispositivo. No se sube a ningún servidor.</div></div>
@@ -19871,7 +19871,7 @@ for(const[id,key]of[["multitap","multitap"],["padType","padType"],["port1","port
 {const a=lsGet("dbgAddr");if(a&&/^(\$|0x)?[0-9a-fA-F]{1,6}$/i.test(a))$("dbgAddr").value=a;}
 
 init().catch(e=>showError("Error núcleo WebAssembly: "+e.message+" — actualiza Safari/iOS si persiste."));
-/* md2win Netplay 0.2 — capa sobre web 3.33, no toca el núcleo.
+/* md2win Netplay 0.3 — capa sobre web 3.33, no toca el núcleo.
    Rollback: delay local 2 frames, predicción = último input remoto,
    anillo de estados (md_state_save/load), resimulación al corregir.
    Transporte: WebRTC DataChannel (señalización manual copiar/pegar)
@@ -20002,48 +20002,60 @@ function npPanel(){
   d.style.cssText="max-width:640px;margin:10px auto;padding:14px;border:2px solid #7c5cff;border-radius:14px;background:#17142b;color:#eee;font:15px system-ui;box-sizing:border-box;width:calc(100% - 16px)";
   const btn="display:block;width:100%;padding:16px;margin:10px 0;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#7c5cff;color:#fff;cursor:pointer";
   const btn2="display:block;width:100%;padding:13px;margin:8px 0;font-size:16px;font-weight:600;border:1px solid #7c5cff;border-radius:12px;background:#241e45;color:#eee;cursor:pointer";
-  d.innerHTML=`<b style="font-size:19px">🌐 md2win Netplay 0.2</b><br>
-  <small>2 jugadores, el segundo mando es otra persona. Primero la sala, después la ROM.</small>
+  d.innerHTML=`<b style="font-size:19px">🌐 md2win Netplay 0.3</b><br>
+  <small>Sigue los pasos en orden. Solo estará activo el botón que toca.</small>
   <div id="npStep1">
-    <p><b>Paso 1 — ¿Quién crea la sala?</b></p>
-    <button id="npCreate" style="${btn}">Crear sala</button>
-    <button id="npJoin" style="${btn}">Unirse</button>
-    <small>Crear sala = jugador 1. Unirse = jugador 2, con el código que te pase el anfitrión.</small>
+    <p><b>Paso 1 de 5 — ¿Quién eres?</b></p>
+    <button id="npCreate" style="${btn}">Crear sala (jugador 1)</button>
+    <button id="npJoin" style="${btn}">Unirse (jugador 2)</button>
   </div>
   <div id="npRoom" style="display:none">
     <p id="npRoomTitle" style="font-size:17px"></p>
-    <p><b>Paso 2 — Selecciona la ROM</b><br>
-    <small>La misma ROM en los dos. No se envía la ROM, solo se comprueba que coincide.</small></p>
+    <ol id="npSteps" style="margin:8px 0;padding-left:22px;line-height:1.5"></ol>
+    <p><b>Paso 2 — Selecciona tu ROM</b><br><small>La misma ROM en los dos; se verifica con hash, no se envía.</small></p>
     <button id="npRom" style="${btn}">Seleccionar ROM</button>
     <div id="npRomName">Ninguna ROM seleccionada todavía.</div>
-    <p><b>Paso 3 — Conecta con el otro jugador</b></p>
+    <p id="npActionTitle"><b>Paso 3</b></p>
     <div id="npHostBox" style="display:none">
-      <button id="npOffer" style="${btn2}">Generar código de sala</button>
-      <small>Cópialo y pásalo al invitado. Cuando te devuelva su respuesta, pégala abajo y pulsa Aceptar respuesta.</small>
-      <button id="npAccept" style="${btn2}">Aceptar respuesta</button>
+      <button id="npOffer" style="${btn2}">3. Generar código de sala</button>
+      <button id="npAccept" style="${btn2}">5. Aceptar respuesta del invitado</button>
     </div>
     <div id="npGuestBox" style="display:none">
-      <small>Pega abajo el código de sala del anfitrión y pulsa Generar respuesta. Copia tu respuesta y pásasela.</small>
-      <button id="npAnswer" style="${btn2}">Generar respuesta</button>
+      <button id="npAnswer" style="${btn2}">4. Generar mi respuesta</button>
     </div>
-    <textarea id="npCode" rows="4" style="width:100%;margin-top:8px;box-sizing:border-box" placeholder="Aquí aparece / se pega el código de conexión"></textarea>
-    <button id="npCopy" style="${btn2}">Copiar código</button>
+    <label id="npCodeLabel" for="npCode"></label>
+    <textarea id="npCode" rows="4" style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
+    <button id="npCopy" style="${btn2}">Copiar</button>
     <details style="margin-top:10px"><summary>Prueba local (2 pestañas) y latencia</summary>
       <label>Latencia simulada: <input id="npLat" type="number" value="0" min="0" max="300" style="width:60px"> ms</label>
       <button id="npLocal" style="${btn2}">Prueba local (2 pestañas)</button>
     </details>
     <button id="npBack" style="${btn2}">← Salir de la sala</button>
   </div>
-  <div id="npStatus" style="margin-top:10px">Pulsa Crear sala o Unirse para empezar.</div>`;
+  <div id="npStatus" style="margin-top:10px;font-weight:700">⏳ Esperando: elige Crear sala o Unirse.</div>`;
   document.body.prepend(d);
   const $i=id=>document.getElementById(id);
+  let npStage=0; // 0 rom,1 host generar/guest pegar,2 copiar,3 host pegar respuesta,4 conectado
+  const npGuide=()=>{
+    const host=NP.role===0, steps=host?
+      ["Crear sala ✓","Selecciona tu ROM","Genera el código de sala y cópialo","Pásaselo al invitado (WhatsApp, etc.) y espera su respuesta","Pega su respuesta y pulsa Aceptar"]:
+      ["Unirse ✓","Selecciona tu ROM (la misma que el anfitrión)","Pega el código de sala que te pase el anfitrión","Genera tu respuesta y cópiala","Pásasela al anfitrión y espera a que acepte"];
+    $i("npSteps").innerHTML=steps.map((t,i)=>"<li"+(i===npStage+1?' style="font-weight:800;color:#b7a6ff"':'')+">"+t+"</li>").join("");
+    const dis=(id,v)=>{const e=$i(id); if(e){e.disabled=v; e.style.opacity=v?.45:1;}};
+    dis("npRom",npStage>0); dis("npOffer",!(host&&npStage===1)); dis("npAnswer",!(!host&&npStage===1));
+    dis("npCopy",npStage!==2); dis("npAccept",!(host&&npStage===3)); dis("npCode",npStage===0||npStage===2);
+    $i("npCopy").textContent=host?"4. Copiar código de sala para el invitado":"5. Copiar mi respuesta para el anfitrión";
+    $i("npCodeLabel").textContent=host?(npStage<2?"Aquí aparecerá tu código de sala":npStage===2?"Este es tu código de sala: cópialo y pásalo al invitado":"Borra esto y pega aquí la respuesta del invitado"):
+      (npStage<2?"Pega aquí el código de sala del anfitrión":"Esta es tu respuesta: cópiala y pásala al anfitrión");
+    $i("npCode").placeholder=host?(npStage===3?"Pega aquí la respuesta del invitado":"Tu código de sala aparecerá aquí"):(npStage===1?"Pega aquí el código del anfitrión":"Tu respuesta aparecerá aquí");
+  };
   const showRoom=host=>{
     NP.role=host?0:1;
     $i("npStep1").style.display="none"; $i("npRoom").style.display="block";
     $i("npHostBox").style.display=host?"block":"none";
     $i("npGuestBox").style.display=host?"none":"block";
     $i("npRoomTitle").innerHTML=host?"🏠 <b>Tu sala</b> — eres el jugador 1":"🚪 <b>Te has unido a la sala</b> — eres el jugador 2";
-    npStatus(host?"Sala creada. Ahora selecciona la ROM.":"Dentro de la sala. Ahora selecciona la ROM.");
+    npStage=0; npGuide(); npStatus("⏳ Esperando: paso 2, selecciona tu ROM.");
   };
   $i("npCreate").onclick=()=>showRoom(true);
   $i("npJoin").onclick=()=>showRoom(false);
@@ -20051,10 +20063,10 @@ function npPanel(){
     $i("npStep1").style.display="block"; npStatus("Pulsa Crear sala o Unirse para empezar."); };
   $i("npRom").onclick=()=>{ const f=document.getElementById("file"); if(f)f.click(); };
   setInterval(()=>{ const e=$i("npRomName"); if(!e)return;
-    e.textContent=lastRomName?("ROM seleccionada: "+lastRomName):"Ninguna ROM seleccionada todavía."; },500);
+    e.textContent=lastRomName?("ROM seleccionada: "+lastRomName):"Ninguna ROM seleccionada todavía."; if(lastRomName&&npStage===0){npStage=1;npGuide();npStatus(NP.role===0?"⏳ Esperando: paso 3, genera el código de sala.":"⏳ Esperando: paso 3, pega el código del anfitrión y genera tu respuesta.");} },500);
   $i("npCopy").onclick=async()=>{ const v=$i("npCode").value.trim();
     if(!v){npStatus("Todavía no hay código que copiar.");return;}
-    try{ await navigator.clipboard.writeText(v); npStatus("Código copiado. Pásalo al otro jugador."); }
+    try{ await navigator.clipboard.writeText(v); npStage=NP.role===0?3:4; if(NP.role===0)$i("npCode").value=""; npGuide(); npStatus(NP.role===0?"✅ Código copiado. Pásalo al invitado y espera su respuesta; luego pégala aquí.":"✅ Respuesta copiada. Pásala al anfitrión y espera a que acepte."); }
     catch(e){ $i("npCode").select(); npStatus("Selecciona y copia el código manualmente."); } };
   const setup=()=>{ NP.lat=+$i("npLat").value||0; NP.romHash=npHash();
     if(!NP.romHash){npStatus("Paso 2 primero: selecciona la ROM.");return false;} return true; };
@@ -20069,31 +20081,31 @@ function npPanel(){
   const mkPC=()=>{ NP.pc=new RTCPeerConnection({iceServers:[
     {urls:"stun:stun.l.google.com:19302"}]});
     NP.pc.onicecandidate=e=>{ if(!e.candidate)
-      $i("npCode").value=btoa(JSON.stringify(NP.pc.localDescription)); };
+      $i("npCode").value=btoa(JSON.stringify(NP.pc.localDescription)); npStage=2; npGuide(); npStatus(NP.role===0?"⏳ Código listo: paso 4, cópialo y pásalo al invitado.":"⏳ Respuesta lista: paso 5, cópiala y pásala al anfitrión."); };
     NP.pc.ondatachannel=e=>{ NP.chan=e.channel; npChan(); };
     return NP.pc; };
   const npChan=()=>{ NP.chan.onopen=()=>{ NP.romHash=npHash();
-      npSend({t:"hello",hash:NP.romHash}); npStatus("Conectado. Comprobando la ROM…"); };
+      npSend({t:"hello",hash:NP.romHash}); npStage=4;npGuide();npStatus("✅ Conectado. Comprobando que la ROM coincide…"); };
     NP.chan.onmessage=e=>npOnMsg(e.data); };
   $i("npOffer").onclick=async()=>{ if(!setup())return; NP.role=0;
     const pc=mkPC(); NP.chan=pc.createDataChannel("np",{ordered:false,maxRetransmits:0});
     npChan(); await pc.setLocalDescription(await pc.createOffer());
-    npStatus("Generando código de sala… cópialo y pásalo al invitado."); };
+    npStatus("⏳ Generando código de sala… espera unos segundos."); };
   $i("npAnswer").onclick=async()=>{ if(!setup())return; NP.role=1;
     const v=$i("npCode").value.trim();
     if(!v){npStatus("Pega primero el código de sala del anfitrión.");return;}
     try{ const pc=mkPC();
       await pc.setRemoteDescription(JSON.parse(atob(v)));
       await pc.setLocalDescription(await pc.createAnswer());
-      npStatus("Generando respuesta… cópiala y pásala al anfitrión.");
-    }catch(e){ npStatus("Ese código no es válido. Revisa que lo pegaste entero."); } };
+      npStatus("⏳ Generando tu respuesta… espera unos segundos.");
+    }catch(e){ npStatus("❌ Código no válido: pega entero el código de sala del anfitrión, sin recortar."); } };
   $i("npAccept").onclick=async()=>{
     const v=$i("npCode").value.trim();
     if(!NP.pc){npStatus("Genera primero el código de sala.");return;}
     if(!v){npStatus("Pega primero la respuesta del invitado.");return;}
     try{ await NP.pc.setRemoteDescription(JSON.parse(atob(v)));
-      npStatus("Conectando…");
-    }catch(e){ npStatus("Esa respuesta no es válida. Revisa que la pegaste entera."); } };
+      npStatus("⏳ Conectando con el invitado…");
+    }catch(e){ npStatus("❌ Respuesta no válida: pega entera la respuesta del invitado, sin recortar."); } };
 }
 addEventListener("DOMContentLoaded",npPanel);
 if(document.readyState!=="loading")npPanel();
